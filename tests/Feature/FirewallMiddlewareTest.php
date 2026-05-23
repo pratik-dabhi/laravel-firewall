@@ -38,4 +38,25 @@ class FirewallMiddlewareTest extends TestCase
 
         $this->get('/', ['REMOTE_ADDR' => '10.0.0.1'])->assertStatus(403);
     }
+
+    public function test_bot_user_agent_gets_403()
+    {
+        $this->withServerVariables([
+            'HTTP_USER_AGENT' => 'sqlmap/1.0',
+            'REMOTE_ADDR' => '10.0.0.2',
+        ])->get('/')->assertStatus(403);
+    }
+
+    public function test_database_rules_are_enforced()
+    {
+        // Setup DB
+        $this->artisan('migrate');
+        
+        \PratikDabhi\Firewall\Models\FirewallRule::create([
+            'rule_type' => 'blacklist',
+            'ip_or_range' => '5.5.5.5',
+        ]);
+
+        $this->get('/', ['REMOTE_ADDR' => '5.5.5.5'])->assertStatus(403);
+    }
 }

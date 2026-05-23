@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use PratikDabhi\Firewall\Models\FirewallRule;
 
 class DashboardController extends Controller
 {
@@ -34,11 +35,21 @@ class DashboardController extends Controller
         
         [$todayBlocks, $totalLogs, $threats] = $this->getDashboardStats($today);
 
+        $rules = [];
+        if (class_exists(FirewallRule::class)) {
+            try {
+                $rules = FirewallRule::latest()->get();
+            } catch (\Exception $e) {
+                // ignore
+            }
+        }
+
         return view('firewall::dashboard', [
             'todayBlocks' => $todayBlocks,
             'totalLogs' => $totalLogs,
             'threats' => $threats,
             'status' => $this->getFirewallStatus(),
+            'rules' => $rules,
         ]);
     }
     
@@ -124,5 +135,39 @@ class DashboardController extends Controller
         if ($date = $request->input('date')) {
             $query->whereDate('created_at', $date);
         }
+    }
+
+    /**
+     * Store a new firewall rule.
+     */
+    public function storeRule(Request $request)
+    {
+        $request->validate([
+            'rule_type' => 'required|in:blacklist,whitelist,cidr',
+            'ip_or_range' => 'required|string|max:255',
+            'description' => 'nullable|string|max:255',
+        ]);
+
+        if (class_exists(FirewallRule::class)) {
+            FirewallRule::create([
+                'rule_type' => $request->input('rule_type'),
+                'ip_or_range' => $request->input('ip_or_range'),
+                'description' => $request->input('description'),
+            ]);
+        }
+
+        return back()->with('success', 'Rule added successfully.');
+    }
+
+    /**
+     * Delete a firewall rule.
+     */
+    public function destroyRule($id)
+    {
+        if (class_exists(FirewallRule::class)) {
+            FirewallRule::where('id', $id)->delete();
+        }
+
+        return back()->with('success', 'Rule deleted successfully.');
     }
 }

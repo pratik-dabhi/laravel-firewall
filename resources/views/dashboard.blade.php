@@ -162,6 +162,62 @@
             </div>
         </div>
     </div>
+
+    <!-- Rules Management -->
+    <div style="margin-top: 30px;">
+        <div class="card">
+            <div class="card-title" style="margin-bottom: 20px;">Rules Management</div>
+            
+            @if(session('success'))
+                <div style="background: var(--success); color: white; padding: 10px; border-radius: 8px; margin-bottom: 20px;">
+                    {{ session('success') }}
+                </div>
+            @endif
+
+            <form action="{{ route('firewall.rules.store') }}" method="POST" style="display: flex; gap: 10px; margin-bottom: 20px;">
+                @csrf
+                <select name="rule_type" required style="padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;">
+                    <option value="blacklist">Blacklist IP</option>
+                    <option value="whitelist">Whitelist IP</option>
+                    <option value="cidr">Block CIDR</option>
+                </select>
+                <input type="text" name="ip_or_range" placeholder="IP or CIDR (e.g. 192.168.1.1)" required style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;">
+                <input type="text" name="description" placeholder="Description (Optional)" style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;">
+                <button type="submit" style="background: var(--text); color: white; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer;">Add Rule</button>
+            </form>
+
+            <table style="width: 100%; text-align: left; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 1px solid #e5e7eb;">
+                        <th style="padding: 10px;">Type</th>
+                        <th style="padding: 10px;">IP / Range</th>
+                        <th style="padding: 10px;">Description</th>
+                        <th style="padding: 10px; text-align: right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($rules ?? [] as $rule)
+                        <tr style="border-bottom: 1px solid #f9fafb;">
+                            <td style="padding: 10px;"><span style="background: #f1f5f9; padding: 4px 8px; border-radius: 4px; font-size: 12px;">{{ strtoupper($rule->rule_type) }}</span></td>
+                            <td style="padding: 10px; font-family: monospace;">{{ $rule->ip_or_range }}</td>
+                            <td style="padding: 10px; color: var(--muted);">{{ $rule->description ?? '-' }}</td>
+                            <td style="padding: 10px; text-align: right;">
+                                <form action="{{ route('firewall.rules.destroy', $rule->id) }}" method="POST" onsubmit="return confirm('Are you sure?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" style="background: var(--danger); color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" style="padding: 20px; text-align: center; color: var(--muted);">No rules configured yet.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 </body>
 </html>

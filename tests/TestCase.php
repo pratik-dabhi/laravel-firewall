@@ -31,6 +31,7 @@ abstract class TestCase extends BaseTestCase
         $app['config']->set('firewall', [
             'enabled'  => true,
             'rules'    => [
+                \PratikDabhi\Firewall\Services\Rules\BotRule::class,
                 \PratikDabhi\Firewall\Services\Rules\BlacklistRule::class,
                 \PratikDabhi\Firewall\Services\Rules\CidrRule::class,
                 \PratikDabhi\Firewall\Services\Rules\CountryRule::class,

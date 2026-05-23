@@ -5,6 +5,8 @@ namespace PratikDabhi\Firewall\Services;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PratikDabhi\Firewall\Services\Rules\RuleInterface;
+use PratikDabhi\Firewall\Models\FirewallRule;
+use PratikDabhi\Firewall\Events\AttackDetected;
 
 class FirewallManager
 {
@@ -66,6 +68,15 @@ class FirewallManager
 
         $ip = $request->ip() ?? 'unknown';
         $whitelist = $this->config['whitelist'] ?? [];
+        
+        if (class_exists(FirewallRule::class)) {
+            try {
+                $dbWhitelist = FirewallRule::getActiveRules()->get('whitelist', collect())->pluck('ip_or_range')->toArray();
+                $whitelist = array_merge($whitelist, $dbWhitelist);
+            } catch (\Exception $e) {
+                // Ignore DB errors if migrations haven't run
+            }
+        }
 
         if (in_array($ip, $whitelist, true)) {
             return [
@@ -144,6 +155,8 @@ class FirewallManager
         if (strlen($path) > 2048) {
             $path = substr($path, 0, 2048);
         }
+        
+        event(new AttackDetected($request->ip(), $result['action'], $result['reason'] ?? null, $result['rule'] ?? null, $path));
 
         $this->logQueue[] = [
             'ip_address'      => $request->ip(),
