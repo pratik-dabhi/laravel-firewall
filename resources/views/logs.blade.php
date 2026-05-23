@@ -355,6 +355,7 @@
                     <th>IP Address</th>
                     <th>Threat Type</th>
                     <th>Timestamp</th>
+                    <th style="text-align: right;">Action</th>
                 </tr>
                 </thead>
 
@@ -385,11 +386,20 @@
                             <div class="timestamp-main">{{ \Carbon\Carbon::parse($log->created_at)->format('M d, Y') }}</div>
                             <div class="time-sm">{{ \Carbon\Carbon::parse($log->created_at)->format('g:i A') }} · {{ \Carbon\Carbon::parse($log->created_at)->diffForHumans() }}</div>
                         </td>
+                        <td style="text-align: right;">
+                            <form action="{{ route('firewall.rules.store') }}" method="POST" onsubmit="return confirm('Block this IP?');">
+                                @csrf
+                                <input type="hidden" name="rule_type" value="blacklist">
+                                <input type="hidden" name="ip_or_range" value="{{ $log->ip_address }}">
+                                <input type="hidden" name="description" value="Blocked from logs viewer">
+                                <button type="submit" style="background: var(--danger); color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;">Block IP</button>
+                            </form>
+                        </td>
                     </tr>
 
                 @empty
                     <tr>
-                        <td colspan="3">
+                        <td colspan="4">
                             <div class="empty-state">No logs found</div>
                         </td>
                     </tr>
