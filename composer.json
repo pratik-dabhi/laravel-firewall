@@ -1,6 +1,6 @@
 {
   "name": "pratik-dabhi/laravel-firewall",
-  "description": "A powerful and extensible firewall package for Laravel 10+ supporting IP blocking, CIDR rules, rate limiting, request logging, and country blocking.",
+  "description": "A powerful and extensible firewall package for Laravel 12+ supporting IP blocking, CIDR rules, rate limiting, request logging, and country blocking.",
   "type": "library",
   "license": "MIT",
   "keywords": [
@@ -15,7 +15,6 @@
     "geoip",
     "laravel-package",
     "country-blocking",
-    "ddos-protection",
     "blacklist",
     "whitelist"
   ],
@@ -45,18 +44,18 @@
 
   "require": {
     "php": "^8.2",
-    "illuminate/support": "^11.0 || ^12.0 || ^13.0",
-    "illuminate/http": "^11.0 || ^12.0 || ^13.0",
-    "illuminate/config": "^11.0 || ^12.0 || ^13.0",
-    "illuminate/console": "^11.0 || ^12.0 || ^13.0",
-    "illuminate/database": "^11.0 || ^12.0 || ^13.0",
-    "illuminate/routing": "^11.0 || ^12.0 || ^13.0",
-    "illuminate/cache": "^11.0 || ^12.0 || ^13.0"
+    "illuminate/support": "^12.0 || ^13.0",
+    "illuminate/http": "^12.0 || ^13.0",
+    "illuminate/config": "^12.0 || ^13.0",
+    "illuminate/console": "^12.0 || ^13.0",
+    "illuminate/database": "^12.0 || ^13.0",
+    "illuminate/routing": "^12.0 || ^13.0",
+    "illuminate/cache": "^12.0 || ^13.0"
   },
 
   "require-dev": {
     "phpunit/phpunit": "^11.3",
-    "orchestra/testbench": "^9.0 || ^10.0 || ^11.0"
+    "orchestra/testbench": "^10.0 || ^11.0"
   },
 
   "extra": {

@@ -2,8 +2,13 @@
 
 use Illuminate\Support\Facades\Route;
 use PratikDabhi\Firewall\Http\Controllers\DashboardController;
+use PratikDabhi\Firewall\Http\Middleware\AuthorizeDashboard;
 
-$middlewares = config('firewall.dashboard.middleware', ['web']);
+// Authorization is appended here so a published config file cannot drop it by accident.
+$middlewares = [
+    ...(array) config('firewall.dashboard.middleware', ['web']),
+    AuthorizeDashboard::class,
+];
 
 Route::middleware($middlewares)->prefix('firewall')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('firewall.dashboard');

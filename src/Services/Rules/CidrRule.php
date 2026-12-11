@@ -3,6 +3,7 @@
 namespace PratikDabhi\Firewall\Services\Rules;
 
 use PratikDabhi\Firewall\Models\FirewallRule;
+use PratikDabhi\Firewall\Support\IpRange;
 
 class CidrRule implements RuleInterface
 {
@@ -19,31 +20,11 @@ class CidrRule implements RuleInterface
             }
         }
 
-        foreach ($cidrList as $range) {
-            if ($this->ipInRange($ip, $range)) {
-                return true;
-            }
-        }
-
-        return false;
+        return IpRange::matches($ip, $cidrList);
     }
 
     public function reason(): string
     {
         return 'cidr_block';
-    }
-
-    private function ipInRange(string $ip, string $cidr): bool
-    {
-        if (!str_contains($cidr, '/')) {
-            return $ip === $cidr;
-        }
-
-        [$subnet, $mask] = explode('/', $cidr);
-        $ipLong     = ip2long($ip);
-        $subnetLong = ip2long($subnet);
-        $maskLong   = ~((1 << (32 - (int) $mask)) - 1);
-
-        return ($ipLong & $maskLong) === ($subnetLong & $maskLong);
     }
 }

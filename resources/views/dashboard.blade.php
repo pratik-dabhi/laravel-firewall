@@ -174,6 +174,12 @@
                 </div>
             @endif
 
+            @if($errors->any())
+                <div style="background: var(--danger); color: white; padding: 10px; border-radius: 8px; margin-bottom: 20px;">
+                    {{ $errors->first() }}
+                </div>
+            @endif
+
             <form action="{{ route('firewall.rules.store') }}" method="POST" style="display: flex; gap: 10px; margin-bottom: 20px;">
                 @csrf
                 <select name="rule_type" required style="padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;">

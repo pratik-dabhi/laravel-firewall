@@ -3,6 +3,7 @@
 namespace PratikDabhi\Firewall\Services\Rules;
 
 use PratikDabhi\Firewall\Models\FirewallRule;
+use PratikDabhi\Firewall\Support\IpRange;
 
 class BlacklistRule implements RuleInterface
 {
@@ -19,7 +20,7 @@ class BlacklistRule implements RuleInterface
             }
         }
 
-        return in_array($ip, $blacklist, true);
+        return IpRange::matches($ip, $blacklist);
     }
 
     public function reason(): string

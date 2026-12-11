@@ -4,7 +4,9 @@ namespace PratikDabhi\Firewall\Services;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use PratikDabhi\Firewall\Services\Rules\ProvidesRetryAfter;
 use PratikDabhi\Firewall\Services\Rules\RuleInterface;
+use PratikDabhi\Firewall\Support\IpRange;
 use PratikDabhi\Firewall\Models\FirewallRule;
 use PratikDabhi\Firewall\Events\AttackDetected;
 
@@ -52,7 +54,8 @@ class FirewallManager
      *     allowed: bool,
      *     action: string,
      *     reason: string|null,
-     *     rule: string|null
+     *     rule: string|null,
+     *     retry_after?: int
      * }
      */
     public function evaluate(Request $request): array
@@ -78,7 +81,7 @@ class FirewallManager
             }
         }
 
-        if (in_array($ip, $whitelist, true)) {
+        if (IpRange::matches($ip, $whitelist)) {
             return [
                 'allowed' => true,
                 'action'  => 'allow',
@@ -98,6 +101,10 @@ class FirewallManager
                     'reason'  => $reason,
                     'rule'    => (new \ReflectionClass($rule))->getShortName(),
                 ];
+
+                if ($rule instanceof ProvidesRetryAfter) {
+                    $result['retry_after'] = $rule->retryAfter($ip);
+                }
 
                 $this->logIfNeeded($request, $result);
 

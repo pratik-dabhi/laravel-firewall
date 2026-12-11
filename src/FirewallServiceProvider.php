@@ -57,6 +57,8 @@ class FirewallServiceProvider extends ServiceProvider
         
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'firewall');
         
-        $this->loadRoutesFrom(__DIR__ . '/../routes/web.php');
+        if (config('firewall.dashboard.enabled', true)) {
+            $this->loadRoutesFrom(__DIR__ . '/../routes/web.php');
+        }
     }
 }
