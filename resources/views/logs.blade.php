@@ -329,6 +329,12 @@
             </div>
         </div>
 
+        @if(session('success') || $errors->any())
+            <div class="stat {{ $errors->any() ? 'danger' : 'info' }}" style="margin-bottom: 20px;">
+                {{ $errors->any() ? $errors->first() : session('success') }}
+            </div>
+        @endif
+
         <!-- Table -->
         <div class="card">
 

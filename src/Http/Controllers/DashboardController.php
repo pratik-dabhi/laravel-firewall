@@ -2,11 +2,14 @@
 
 namespace PratikDabhi\Firewall\Http\Controllers;
 
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use PratikDabhi\Firewall\Models\FirewallRule;
+use PratikDabhi\Firewall\Support\IpRange;
 
 class DashboardController extends Controller
 {
@@ -144,8 +147,21 @@ class DashboardController extends Controller
     {
         $request->validate([
             'rule_type' => 'required|in:blacklist,whitelist,cidr',
-            'ip_or_range' => 'required|string|max:255',
+            'ip_or_range' => [
+                'bail',
+                'required',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, Closure $fail) {
+                    if (!IpRange::isValid($value)) {
+                        $fail('Enter a valid IPv4 or IPv6 address, or a CIDR range such as 10.0.0.0/8.');
+                    }
+                },
+                Rule::unique(FirewallRule::class, 'ip_or_range'),
+            ],
             'description' => 'nullable|string|max:255',
+        ], [
+            'ip_or_range.unique' => 'A rule for this IP or range already exists.',
         ]);
 
         if (class_exists(FirewallRule::class)) {

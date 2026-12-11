@@ -104,13 +104,16 @@ return [
     | Dashboard
     |--------------------------------------------------------------------------
     |
-    | Configuration for the built-in firewall dashboard and logs viewer.
-    | Route middleware secures public access to the dashboard.
+    | The built-in dashboard and logs viewer, served at /firewall.
+    |
+    | Access is controlled by the "viewFirewall" gate. Until you define that
+    | gate, the dashboard is only reachable in the local environment.
     |
     */
 
     'dashboard' => [
-        'middleware' => ['web'], // Add 'auth' or a custom gate here for protection
+        'enabled'    => env('FIREWALL_DASHBOARD', true),
+        'middleware' => ['web'],
     ],
 
     /*

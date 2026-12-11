@@ -23,17 +23,21 @@ class Firewall
         $config  = config('firewall.response', []);
         $status  = $config['status'] ?? 403;
         $message = $config['message'] ?? 'Access denied by firewall.';
+        $headers = [];
+
+        if ($decision['action'] === 'ratelimit') {
+            $status = 429;
+            $headers['Retry-After'] = $decision['retry_after'] ?? 60;
+        }
 
         if ($request->expectsJson() || ($config['type'] ?? 'auto') === 'json') {
             return new JsonResponse([
                 'message' => $message,
                 'ip'      => $ip,
-                'reason'  => $decision['reason'] ?? null,
-                'rule'    => $decision['rule'] ?? null,
-            ], $status);
+            ], $status, $headers);
         }
 
-        abort($status, $message);
+        abort($status, $message, $headers);
     }
 
     public function terminate(Request $request, $response)

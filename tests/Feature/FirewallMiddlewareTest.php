@@ -27,7 +27,7 @@ class FirewallMiddlewareTest extends TestCase
         $this->get('/', ['REMOTE_ADDR' => '1.2.3.4'])->assertStatus(403);
     }
 
-    public function test_rate_limited_ip_gets_403_after_threshold()
+    public function test_rate_limited_ip_gets_429_after_threshold()
     {
         config(['firewall.rate_limit.max_attempts' => 3]);
         config(['firewall.rate_limit.decay_seconds' => 60]);
@@ -36,7 +36,7 @@ class FirewallMiddlewareTest extends TestCase
             $this->get('/', ['REMOTE_ADDR' => '10.0.0.1'])->assertStatus(200);
         }
 
-        $this->get('/', ['REMOTE_ADDR' => '10.0.0.1'])->assertStatus(403);
+        $this->get('/', ['REMOTE_ADDR' => '10.0.0.1'])->assertStatus(429);
     }
 
     public function test_bot_user_agent_gets_403()
