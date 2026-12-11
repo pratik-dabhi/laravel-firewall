@@ -2,7 +2,7 @@
 
 All notable changes to `laravel-firewall` will be documented in this file.
 
-## v2.2.0 - Unreleased
+## v3.0.0 - 2026-12-11
 
 ### Upgrade notes
 - **Laravel 11 is no longer supported.** It no longer receives security fixes. Laravel 11 applications stay on v2.1.0, where the dashboard is public by default, so protect `/firewall` there through `firewall.dashboard.middleware`.
