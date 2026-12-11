@@ -5,6 +5,7 @@ All notable changes to `laravel-firewall` will be documented in this file.
 ## v2.2.0 - Unreleased
 
 ### Upgrade notes
+- **Laravel 11 is no longer supported.** It no longer receives security fixes. Laravel 11 applications stay on v2.1.0, where the dashboard is public by default, so protect `/firewall` there through `firewall.dashboard.middleware`.
 - **The dashboard is now closed outside the `local` environment.** Define a `viewFirewall` gate to grant access (see the README).
 - Rate-limited requests now receive `429` with a `Retry-After` header instead of `403`.
 - Blocked JSON responses no longer include the `reason` and `rule` keys.
@@ -23,7 +24,7 @@ All notable changes to `laravel-firewall` will be documented in this file.
 - IPv6 and CIDR ranges in the blacklist and whitelist.
 - Validation of addresses entered in the dashboard.
 - `dashboard.enabled` option (`FIREWALL_DASHBOARD`) to turn the dashboard off.
-- GitHub Actions tests for Laravel 11, 12 and 13.
+- GitHub Actions tests for Laravel 12 and 13.
 
 ## v2.1.0 - 2026-05-23
 - Laravel 13 support.

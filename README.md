@@ -1,6 +1,6 @@
 # Laravel Firewall
 
-An application-level firewall for **Laravel 11, 12 and 13**.
+An application-level firewall for **Laravel 12 and 13**.
 
 - **IP blacklist and whitelist**: IPv4 and IPv6, single addresses or CIDR ranges
 - **Rate limiting** per IP
@@ -14,7 +14,7 @@ It filters requests inside your application. It is not a replacement for a netwo
 
 ## Requirements
 
-PHP 8.2+ and Laravel 11, 12 or 13.
+PHP 8.2+ and Laravel 12 or 13.
 
 ## Installation
 
