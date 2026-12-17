@@ -2,6 +2,30 @@
 
 All notable changes to `laravel-firewall` will be documented in this file.
 
+## v3.2.0 - unreleased
+
+No breaking changes to routes, the gate or the middleware. **The dashboard looks different by default.** Set `FIREWALL_DASHBOARD_DESIGN=classic` to keep the old one. See UPGRADE.md.
+
+### Added
+- A redesigned dashboard with light and dark themes, a sidebar, and four pages: Overview, Logs, Rules and System.
+- Overview: blocks today with the change against yesterday, the last 7 days, active and expiring rules, the top reason, a 24-hour chart, blocks by reason, recent blocks with a one-click "Block IP", and setup checks.
+- Logs: filters for IP, action, reason, country and dates shown as removable chips, 25, 50 or 100 per page, row details (full path, user agent, matched rule), and Block, Allow and Copy actions that notice when a rule already covers the IP.
+- Rules (`/firewall/rules`): type tabs with counts, search, status filter, add and import in a drawer with expiry presets and a live import preview, and bulk enable, disable and delete.
+- System (`/firewall/system`): the effective configuration by feature (secrets are never shown) and setup checks for migrations, the gate, trusted proxies, the middleware, log retention, GeoIP, cache and queue.
+- Protection against locking yourself out: adding a blacklist or CIDR rule that matches your own address needs a confirmation.
+- Keyboard shortcuts (`g o`, `g l`, `g r`, `g s`, `/`, `?`).
+- All text lives in `lang/en/dashboard.php` and can be published with `--tag=firewall-lang`. Assets can be published with `--tag=firewall-assets`.
+- `dashboard.design` (`FIREWALL_DASHBOARD_DESIGN`) and `Dashboard::nonceUsing()` for a CSP nonce.
+- Migration `2027_01_03` adds two optional indexes to the log table.
+
+### Changed
+- The default dashboard design is `modern`. The old design stays as `classic` for the rest of 3.x and is removed in 4.0.
+- Dashboard text and flash messages come from the language file.
+- The dashboard needs no JavaScript framework, no build step and no external request, and works under a strict Content Security Policy.
+
+### Fixed
+- The classic logs page returned a server error for array values such as `?search[]=x`.
+
 ## v3.1.0 - 2026-12-17
 
 No breaking changes. See UPGRADE.md.

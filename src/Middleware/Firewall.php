@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use PratikDabhi\Firewall\Jobs\WriteFirewallLogs;
 use PratikDabhi\Firewall\Services\FirewallManager;
 use PratikDabhi\Firewall\Services\LogWriter;
+use PratikDabhi\Firewall\Support\SetupChecks;
 use Throwable;
 
 class Firewall
@@ -16,6 +17,8 @@ class Firewall
 
     public function handle(Request $request, Closure $next)
     {
+        SetupChecks::heartbeat();
+
         $decision = $this->firewall->evaluate($request);
         $ip = $request->ip();
 

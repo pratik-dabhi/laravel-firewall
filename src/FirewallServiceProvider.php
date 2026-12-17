@@ -2,6 +2,7 @@
 
 namespace PratikDabhi\Firewall;
 
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use PratikDabhi\Firewall\Console\BlockCommand;
 use PratikDabhi\Firewall\Console\GeoIPStatusCommand;
@@ -59,6 +60,16 @@ class FirewallServiceProvider extends ServiceProvider
         $this->app->make('router')->aliasMiddleware('firewall', FirewallMiddleware::class);
 
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'firewall');
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'firewall');
+        Blade::anonymousComponentPath(__DIR__.'/../resources/views/components', 'firewall');
+
+        $this->publishes([
+            __DIR__.'/../resources/dist' => public_path('vendor/firewall'),
+        ], 'firewall-assets');
+
+        $this->publishes([
+            __DIR__.'/../resources/lang' => $this->app->langPath('vendor/firewall'),
+        ], 'firewall-lang');
 
         if (config('firewall.dashboard.enabled', true)) {
             $this->loadRoutesFrom(__DIR__.'/../routes/web.php');

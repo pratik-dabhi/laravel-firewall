@@ -42,6 +42,7 @@ abstract class TestCase extends BaseTestCase
                 CountryRule::class,
                 RateLimitRule::class,
             ],
+            'dashboard' => ['design' => 'classic'],
             'blacklist' => [],
             'whitelist' => ['127.0.0.1'],
             'cidr' => [],

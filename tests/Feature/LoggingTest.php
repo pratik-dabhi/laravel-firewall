@@ -132,6 +132,8 @@ class LoggingTest extends TestCase
         config(['firewall.blacklist' => ['1.2.3.4'], 'firewall.logging.table' => 'missing_table']);
 
         $this->hit()->assertForbidden();
+
+        config(['firewall.logging.table' => 'firewall_logs']); // the migrations roll back against this table
     }
 
     public function test_rows_fall_back_to_old_columns_until_migrated()
@@ -152,6 +154,7 @@ class LoggingTest extends TestCase
 
         $this->assertSame(1, DB::table('fw_plain')->count());
         LogWriter::flushColumnCache();
+        config(['firewall.logging.table' => 'firewall_logs']);
     }
 
     public function test_queue_option_dispatches_a_job()

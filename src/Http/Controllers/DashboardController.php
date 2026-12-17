@@ -14,7 +14,11 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use PratikDabhi\Firewall\Models\FirewallRule;
 use PratikDabhi\Firewall\Services\FirewallManager;
+use PratikDabhi\Firewall\Support\Dashboard;
+use PratikDabhi\Firewall\Support\DashboardStats;
 use PratikDabhi\Firewall\Support\IpRange;
+use PratikDabhi\Firewall\Support\RuleStore;
+use PratikDabhi\Firewall\Support\SetupChecks;
 use Throwable;
 
 class DashboardController extends Controller
@@ -24,6 +28,8 @@ class DashboardController extends Controller
     public const IMPORT_LIMIT = 500;
 
     public const RULES_PER_PAGE = 25;
+
+    public const LOG_PAGE_SIZES = [25, 50, 100];
 
     /**
      * Get the base query builder for firewall logs.
@@ -54,6 +60,15 @@ class DashboardController extends Controller
      */
     public function index(): View
     {
+        if (Dashboard::isModern()) {
+            return view('firewall::app.overview', [
+                'stats' => (new DashboardStats(fn () => $this->getLogQuery()))->get(),
+                'checks' => array_values(array_filter((new SetupChecks(fn () => $this->getLogQuery(), request()))->sorted(), fn ($check) => $check['state'] !== 'ok')),
+                'status' => $this->getFirewallStatus(),
+                'ownIp' => request()->ip(),
+            ]);
+        }
+
         $today = now()->startOfDay();
 
         [$todayBlocks, $totalLogs, $threats] = $this->getDashboardStats($today);
@@ -103,6 +118,10 @@ class DashboardController extends Controller
      */
     public function logs(Request $request): View
     {
+        if (Dashboard::isModern()) {
+            return $this->modernLogs($request);
+        }
+
         $query = $this->getLogQuery()->orderByDesc('created_at');
 
         $this->applyFilters($query, $request);
@@ -154,29 +173,133 @@ class DashboardController extends Controller
     }
 
     /**
+     * The logs page of the modern design.
+     */
+    protected function modernLogs(Request $request): View
+    {
+        $perPage = (int) $request->input('per_page');
+        $perPage = in_array($perPage, self::LOG_PAGE_SIZES, true) ? $perPage : self::LOG_PAGE_SIZES[1];
+
+        $query = $this->getLogQuery()->orderByDesc('created_at')->orderByDesc('id');
+        $this->applyFilters($query, $request);
+
+        $logs = $query->paginate($perPage)->appends($request->query());
+        $details = $this->logsHaveDetails();
+
+        return view('firewall::app.logs', [
+            'logs' => $logs,
+            'hasDetails' => $details,
+            'perPage' => $perPage,
+            'pageSizes' => self::LOG_PAGE_SIZES,
+            'reasons' => $details ? $this->getLogQuery()->whereNotNull('reason')->distinct()->orderBy('reason')->limit(100)->pluck('reason')->all() : [],
+            'coverage' => $this->coverage($logs->pluck('ip_address')->unique()->all()),
+            'ruleRows' => $details ? $this->ruleRows($logs->pluck('rule_id')->filter()->unique()->all()) : [],
+            'ownIp' => $request->ip(),
+        ]);
+    }
+
+    /**
+     * Label of each database rule that still exists, keyed by id.
+     *
+     * @param  list<int|string>  $ids
+     * @return array<int, string>
+     */
+    protected function ruleRows(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        try {
+            return FirewallRule::whereIn('id', $ids)->get()->mapWithKeys(fn ($rule) => [$rule->id => $rule->rule_type.' '.$rule->ip_or_range])->all();
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Which of the IPs on the page already have a rule: "blocked" or "allowed".
+     *
+     * @param  list<string>  $ips
+     * @return array<string, array{state:string, entry:string}>
+     */
+    protected function coverage(array $ips): array
+    {
+        $found = [];
+
+        foreach ($ips as $ip) {
+            $allow = RuleStore::match($ip, (array) config('firewall.whitelist', []), 'whitelist')['entry'];
+            $deny = RuleStore::match($ip, array_merge((array) config('firewall.blacklist', []), (array) config('firewall.cidr', [])), 'blacklist')['entry']
+                ?? RuleStore::match($ip, [], 'cidr')['entry'];
+
+            if ($allow !== null) {
+                $found[$ip] = ['state' => 'allowed', 'entry' => $allow];
+            } elseif ($deny !== null) {
+                $found[$ip] = ['state' => 'blocked', 'entry' => $deny];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Apply filters to the logs query.
      *
      * @param  Builder  $query
      */
     protected function applyFilters($query, Request $request): void
     {
-        if ($search = $request->input('search')) {
+        $search = $request->input('search');
+
+        if (is_string($search) && $search !== '') {
             $query->where('ip_address', 'LIKE', "%{$search}%");
         }
 
-        if ($action = $request->input('action')) {
-            if ($action !== 'all') {
-                $query->where('action', $action);
-            }
+        $action = $request->input('action');
+
+        if (is_string($action) && $action !== '' && $action !== 'all') {
+            $query->where('action', $action);
         }
 
-        if (($reason = $request->input('reason')) && $this->logsHaveDetails()) {
+        if (is_string($reason = $request->input('reason')) && $reason !== '' && $this->logsHaveDetails()) {
             $query->where('reason', $reason);
         }
 
-        if ($date = $request->input('date')) {
+        if (is_string($date = $request->input('date')) && $date !== '') {
             $query->whereDate('created_at', $date);
         }
+
+        if (is_string($country = $request->input('country')) && $country !== '' && $this->logsHaveDetails()) {
+            $query->where('country_code', strtoupper(substr($country, 0, 2)));
+        }
+
+        foreach (['from' => '>=', 'to' => '<='] as $key => $operator) {
+            $value = $request->input($key);
+
+            if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) && strtotime($value) !== false) {
+                $query->whereDate('created_at', $operator, $value);
+            }
+        }
+    }
+
+    /**
+     * Would this blacklist or CIDR rule block the person adding it?
+     * Only the modern design guards against this, and a ticked box overrides it.
+     */
+    protected function blocksSelf(Request $request, string $type, string $value): bool
+    {
+        $ip = $request->ip();
+
+        return Dashboard::isModern()
+            && in_array($type, ['blacklist', 'cidr'], true)
+            && $ip !== null
+            && IpRange::matches($ip, [$value])
+            && ! $request->boolean('confirm_self');
+    }
+
+    protected function selfBlockError(Request $request)
+    {
+        return back()->withInput()->withErrors(['self_block' => __('firewall::dashboard.rules.self_block', ['ip' => $request->ip()])]);
     }
 
     /**
@@ -215,6 +338,10 @@ class DashboardController extends Controller
             'expires_at' => 'nullable|date|after:now',
         ], $this->ipMessages());
 
+        if ($this->blocksSelf($request, $data['rule_type'], $data['ip_or_range'])) {
+            return $this->selfBlockError($request);
+        }
+
         FirewallRule::create([
             'rule_type' => $data['rule_type'],
             'ip_or_range' => $data['ip_or_range'],
@@ -222,7 +349,7 @@ class DashboardController extends Controller
             'expires_at' => $data['expires_at'] ?? null,
         ]);
 
-        return back()->with('success', 'Rule added successfully.');
+        return back()->with('success', __('firewall::dashboard.flash.rule_added'));
     }
 
     /**
@@ -242,7 +369,7 @@ class DashboardController extends Controller
         );
 
         if (count($lines) > self::IMPORT_LIMIT) {
-            return back()->withErrors(['entries' => 'Import at most '.self::IMPORT_LIMIT.' lines at a time.']);
+            return back()->withErrors(['entries' => __('firewall::dashboard.flash.import_limit', ['max' => self::IMPORT_LIMIT])]);
         }
 
         $existing = FirewallRule::pluck('ip_or_range')->flip()->all();
@@ -277,15 +404,21 @@ class DashboardController extends Controller
 
         FirewallRule::clearCache();
 
-        $message = "Imported {$added} rule(s), skipped {$duplicates} duplicate(s)";
-        $message .= $invalid ? ', '.count($invalid).' invalid line(s): '.implode(', ', array_slice($invalid, 0, 20)).'.' : '.';
+        $message = __('firewall::dashboard.flash.import_done', ['added' => $added, 'duplicates' => $duplicates]);
+        $message .= $invalid ? __('firewall::dashboard.flash.import_invalid', ['count' => count($invalid), 'lines' => implode(', ', array_slice($invalid, 0, 20))]) : '.';
 
         return back()->with('success', $message);
     }
 
     public function editRule(int|string $id): View
     {
-        return view('firewall::rule-edit', ['rule' => FirewallRule::findOrFail($id)]);
+        $rule = FirewallRule::findOrFail($id);
+
+        if (Dashboard::isModern()) {
+            return view('firewall::app.rule-form', ['rule' => $rule, 'ownIp' => request()->ip(), 'hits' => $this->ruleHits([$rule->id])[$rule->id] ?? 0]);
+        }
+
+        return view('firewall::rule-edit', ['rule' => $rule]);
     }
 
     public function updateRule(Request $request, int|string $id)
@@ -299,6 +432,10 @@ class DashboardController extends Controller
             'expires_at' => 'nullable|date',
         ], $this->ipMessages());
 
+        if ($this->blocksSelf($request, $data['rule_type'], $data['ip_or_range'])) {
+            return $this->selfBlockError($request);
+        }
+
         $rule->update([
             'rule_type' => $data['rule_type'],
             'ip_or_range' => $data['ip_or_range'],
@@ -306,7 +443,7 @@ class DashboardController extends Controller
             'expires_at' => $data['expires_at'] ?? null,
         ]);
 
-        return redirect()->route('firewall.dashboard')->with('success', 'Rule updated successfully.');
+        return redirect()->route(Dashboard::isModern() ? 'firewall.rules.index' : 'firewall.dashboard')->with('success', __('firewall::dashboard.flash.rule_updated'));
     }
 
     /**
@@ -317,7 +454,7 @@ class DashboardController extends Controller
         $rule = FirewallRule::findOrFail($id);
         $rule->update(['is_active' => ! $rule->is_active]);
 
-        return back()->with('success', $rule->is_active ? 'Rule enabled.' : 'Rule disabled.');
+        return back()->with('success', __($rule->is_active ? 'firewall::dashboard.flash.rule_enabled' : 'firewall::dashboard.flash.rule_disabled'));
     }
 
     /**
@@ -327,6 +464,6 @@ class DashboardController extends Controller
     {
         FirewallRule::where('id', $id)->get()->each->delete();
 
-        return back()->with('success', 'Rule deleted successfully.');
+        return back()->with('success', __('firewall::dashboard.flash.rule_deleted'));
     }
 }
