@@ -5,9 +5,10 @@ An application-level firewall for **Laravel 12 and 13**.
 - **IP blacklist and whitelist**: IPv4 and IPv6, single addresses or CIDR ranges
 - **Rate limiting** per IP
 - **Bot blocking** by user agent (common scanners such as sqlmap, nikto and nuclei)
-- **Country blocking** (see the caveats below)
+- **Country blocking** with pluggable GeoIP drivers (see the caveats below)
 - **Dashboard** to manage rules and browse blocked requests
-- **Database logging** of blocked requests
+- **Database logging** of blocked requests, with the reason, rule and country, retention and write throttling
+- **Artisan commands** to block, unblock, list, prune and check status
 - **`AttackDetected` event** to hook in your own alerts
 
 It filters requests inside your application. It is not a replacement for a network firewall or DDoS protection.
@@ -82,20 +83,40 @@ php artisan vendor:publish --tag="firewall-config"
 | `block_countries` | `[]` | ISO 3166-1 alpha-2 codes |
 | `rate_limit` | 100 requests per 60 seconds | Exceeding it returns `429` |
 | `logging.enabled` | `true` | Log blocked requests |
+| `logging.retention_days` | `30` (`FIREWALL_LOG_RETENTION_DAYS`) | Used by `firewall:prune`; `null` keeps logs forever |
+| `logging.throttle` | on, 60 seconds | One row per IP and reason per window |
+| `logging.queue` | off | Write log rows from a queued job |
+| `geoip` | `ip-api` driver, fail open | See GeoIP below |
+| `bots` / `bots_allow` | common scanners / empty | User agent fragments to block, and to exempt |
+| `rate_limit.key_prefix` | `fw_rate_` | Cache key prefix |
 | `dashboard.enabled` | `true` (`FIREWALL_DASHBOARD`) | Register the dashboard routes |
 | `dashboard.middleware` | `['web']` | Extra middleware; the gate always applies |
 | `response` | `403`, "Access denied by firewall." | What blocked visitors receive |
 
-Rules added in the dashboard are stored in the database and apply alongside the config values.
+Rules added in the dashboard are stored in the database and apply alongside the config values. They can be disabled, edited, given an expiry date, and imported in bulk (one entry per line, or `ip,type,description`).
 
 ```php
 'blacklist' => ['203.0.113.7', '2001:db8::/32'],
 'whitelist' => ['127.0.0.1', '10.0.0.0/8'],
 ```
 
-### Country blocking caveats
+### Country blocking and GeoIP
 
-The built-in lookup calls [ip-api.com](https://ip-api.com) over plain HTTP during the request. Its free tier is rate limited and for non-commercial use only. For production, bind your own implementation of `PratikDabhi\Firewall\Services\GeoIPServiceInterface`.
+Set `block_countries` and choose a driver with `FIREWALL_GEOIP_DRIVER`:
+
+| Driver | Notes |
+|---|---|
+| `ip-api` (default) | Without `IP_API_KEY` it uses the free endpoint over plain HTTP, which is rate limited and for non-commercial development only. With a key it uses HTTPS. |
+| `maxmind` | Offline. `composer require geoip2/geoip2` and put a GeoLite2 country file at `storage/app/geoip/GeoLite2-Country.mmdb`. |
+| `null` | No lookups. |
+
+Private and reserved addresses are never looked up. Results are cached for 30 days, failures for 30 minutes. With `geoip.fail_open` (default) an unknown country is allowed. Check the setup with `php artisan firewall:geoip-status`.
+
+To use your own service, bind `PratikDabhi\Firewall\Services\GeoIPServiceInterface`.
+
+### Bot blocking
+
+`bots` lists user agent fragments to block. `bots_allow` exempts matching user agents. A user agent can be forged, so the allow list is not proof that a crawler is genuine.
 
 ## Custom rules
 
@@ -118,9 +139,34 @@ class BlockLegacyClient implements RuleInterface
 }
 ```
 
+## Commands
+
+```bash
+php artisan firewall:block 203.0.113.9 --description="scanner" --expires="+2 hours"
+php artisan firewall:unblock 203.0.113.9
+php artisan firewall:list --active
+php artisan firewall:status
+php artisan firewall:prune --days=30 --dry-run
+php artisan firewall:geoip-status
+```
+
+Schedule pruning so the log table does not grow without limit:
+
+```php
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('firewall:prune')->daily();
+```
+
 ## Events
 
-`PratikDabhi\Firewall\Events\AttackDetected` is dispatched for each blocked request while logging is enabled. It exposes `ip`, `action`, `reason`, `rule` and `path`.
+`PratikDabhi\Firewall\Events\AttackDetected` is dispatched for each blocked request while logging is enabled. It exposes `ip`, `action`, `reason`, `rule` and `path`. It fires for every blocked request, even when the log throttle skips the database row.
+
+```php
+Event::listen(AttackDetected::class, function (AttackDetected $event) {
+    Log::warning("Blocked {$event->ip}: {$event->reason}");
+});
+```
 
 ## Publishing views and migrations
 
@@ -136,7 +182,11 @@ php artisan vendor:publish --tag="firewall-migrations"
 
 ```bash
 composer test
+composer lint
+composer analyse
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [UPGRADE.md](UPGRADE.md).
 
 ## Credits
 

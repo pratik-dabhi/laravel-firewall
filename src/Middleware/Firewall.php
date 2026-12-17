@@ -5,7 +5,10 @@ namespace PratikDabhi\Firewall\Middleware;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use PratikDabhi\Firewall\Jobs\WriteFirewallLogs;
 use PratikDabhi\Firewall\Services\FirewallManager;
+use PratikDabhi\Firewall\Services\LogWriter;
+use Throwable;
 
 class Firewall
 {
@@ -14,14 +17,14 @@ class Firewall
     public function handle(Request $request, Closure $next)
     {
         $decision = $this->firewall->evaluate($request);
-        $ip       = $request->ip();
+        $ip = $request->ip();
 
         if ($decision['allowed']) {
             return $next($request);
         }
 
-        $config  = config('firewall.response', []);
-        $status  = $config['status'] ?? 403;
+        $config = config('firewall.response', []);
+        $status = $config['status'] ?? 403;
         $message = $config['message'] ?? 'Access denied by firewall.';
         $headers = [];
 
@@ -33,7 +36,7 @@ class Firewall
         if ($request->expectsJson() || ($config['type'] ?? 'auto') === 'json') {
             return new JsonResponse([
                 'message' => $message,
-                'ip'      => $ip,
+                'ip' => $ip,
             ], $status, $headers);
         }
 
@@ -48,15 +51,27 @@ class Firewall
             return;
         }
 
-        $modelClass = config('firewall.logging.model');
+        $this->firewall->clearLogQueue();
 
-        if ($modelClass && class_exists($modelClass)) {
-            $modelClass::insert($queue);
-        } else {
-            $table = config('firewall.logging.table', 'firewall_logs');
-            \Illuminate\Support\Facades\DB::table($table)->insert($queue);
+        if (config('firewall.logging.queue.enabled', false)) {
+            try {
+                $job = new WriteFirewallLogs($queue);
+
+                if ($connection = config('firewall.logging.queue.connection')) {
+                    $job->onConnection($connection);
+                }
+                if ($name = config('firewall.logging.queue.name')) {
+                    $job->onQueue($name);
+                }
+
+                dispatch($job);
+
+                return;
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
 
-        $this->firewall->clearLogQueue();
+        app(LogWriter::class)->write($queue);
     }
 }

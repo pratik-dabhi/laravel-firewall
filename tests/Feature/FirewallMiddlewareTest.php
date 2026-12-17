@@ -2,6 +2,7 @@
 
 namespace PratikDabhi\Firewall\Tests\Feature;
 
+use PratikDabhi\Firewall\Models\FirewallRule;
 use PratikDabhi\Firewall\Tests\TestCase;
 
 class FirewallMiddlewareTest extends TestCase
@@ -31,7 +32,7 @@ class FirewallMiddlewareTest extends TestCase
     {
         config(['firewall.rate_limit.max_attempts' => 3]);
         config(['firewall.rate_limit.decay_seconds' => 60]);
-        
+
         for ($i = 0; $i < 3; $i++) {
             $this->get('/', ['REMOTE_ADDR' => '10.0.0.1'])->assertStatus(200);
         }
@@ -51,8 +52,8 @@ class FirewallMiddlewareTest extends TestCase
     {
         // Setup DB
         $this->artisan('migrate');
-        
-        \PratikDabhi\Firewall\Models\FirewallRule::create([
+
+        FirewallRule::create([
             'rule_type' => 'blacklist',
             'ip_or_range' => '5.5.5.5',
         ]);

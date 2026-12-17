@@ -3,28 +3,31 @@
 namespace PratikDabhi\Firewall;
 
 use Illuminate\Support\ServiceProvider;
+use PratikDabhi\Firewall\Console\BlockCommand;
+use PratikDabhi\Firewall\Console\GeoIPStatusCommand;
+use PratikDabhi\Firewall\Console\ListCommand;
+use PratikDabhi\Firewall\Console\PruneCommand;
+use PratikDabhi\Firewall\Console\StatusCommand;
+use PratikDabhi\Firewall\Console\UnblockCommand;
 use PratikDabhi\Firewall\Middleware\Firewall as FirewallMiddleware;
 use PratikDabhi\Firewall\Services\FirewallManager;
-use PratikDabhi\Firewall\Services\GeoIPService;
-use PratikDabhi\Firewall\Services\Rules\BlacklistRule;
-use PratikDabhi\Firewall\Services\Rules\CidrRule;
-use PratikDabhi\Firewall\Services\Rules\CountryRule;
-use PratikDabhi\Firewall\Services\Rules\RateLimitRule;
+use PratikDabhi\Firewall\Services\GeoIPManager;
+use PratikDabhi\Firewall\Services\GeoIPServiceInterface;
 
 class FirewallServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__ . '/../config/firewall.php', 'firewall');
-        
-        $this->app->bind(\PratikDabhi\Firewall\Services\GeoIPServiceInterface::class, \PratikDabhi\Firewall\Services\GeoIPService::class);
+        $this->mergeConfigFrom(__DIR__.'/../config/firewall.php', 'firewall');
+
+        $this->app->singleton(GeoIPServiceInterface::class, GeoIPManager::class);
 
         $this->app->singleton(FirewallManager::class, function ($app) {
             $config = $app['config']->get('firewall', []);
 
             $ruleClasses = $config['rules'] ?? [];
             $rules = [];
-            
+
             foreach ($ruleClasses as $ruleClass) {
                 if (class_exists($ruleClass)) {
                     $rules[] = $app->make($ruleClass);
@@ -33,32 +36,43 @@ class FirewallServiceProvider extends ServiceProvider
 
             return new FirewallManager($config, $rules);
         });
-        
+
         $this->app->alias(FirewallManager::class, 'firewall');
     }
 
     public function boot(): void
     {
         $this->publishes([
-            __DIR__ . '/../config/firewall.php' => config_path('firewall.php'),
+            __DIR__.'/../config/firewall.php' => config_path('firewall.php'),
         ], 'firewall-config');
 
         $this->publishes([
-            __DIR__ . '/../database/migrations/' => database_path('migrations'),
+            __DIR__.'/../database/migrations/' => database_path('migrations'),
         ], 'firewall-migrations');
 
         $this->publishes([
-            __DIR__ . '/../resources/views' => resource_path('views/vendor/firewall'),
+            __DIR__.'/../resources/views' => resource_path('views/vendor/firewall'),
         ], 'firewall-views');
 
-        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 
-        $this->app->router->aliasMiddleware('firewall', FirewallMiddleware::class);
-        
-        $this->loadViewsFrom(__DIR__ . '/../resources/views', 'firewall');
-        
+        $this->app->make('router')->aliasMiddleware('firewall', FirewallMiddleware::class);
+
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'firewall');
+
         if (config('firewall.dashboard.enabled', true)) {
-            $this->loadRoutesFrom(__DIR__ . '/../routes/web.php');
+            $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+        }
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                BlockCommand::class,
+                UnblockCommand::class,
+                ListCommand::class,
+                StatusCommand::class,
+                PruneCommand::class,
+                GeoIPStatusCommand::class,
+            ]);
         }
     }
 }

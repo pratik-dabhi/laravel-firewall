@@ -55,7 +55,13 @@
 
   "require-dev": {
     "phpunit/phpunit": "^11.3",
-    "orchestra/testbench": "^10.0 || ^11.0"
+    "orchestra/testbench": "^10.0 || ^11.0",
+    "laravel/pint": "^1.13",
+    "larastan/larastan": "^3.0"
+  },
+
+  "suggest": {
+    "geoip2/geoip2": "Required for the offline maxmind GeoIP driver (^3.0)"
   },
 
   "extra": {
@@ -70,6 +76,10 @@
   },
 
   "scripts": {
-    "test": "phpunit --testdox"
+    "test": "phpunit --testdox",
+    "test-coverage": "phpunit --coverage-text --coverage-clover=coverage.xml",
+    "format": "pint",
+    "lint": "pint --test",
+    "analyse": "phpstan analyse --memory-limit=1G"
   }
 }

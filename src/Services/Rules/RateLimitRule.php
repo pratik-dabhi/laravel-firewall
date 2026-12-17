@@ -4,11 +4,15 @@ namespace PratikDabhi\Firewall\Services\Rules;
 
 use Illuminate\Support\Facades\RateLimiter;
 
-class RateLimitRule implements RuleInterface, ProvidesRetryAfter
+class RateLimitRule implements ProvidesRetryAfter, RuleInterface
 {
+    protected string $prefix = 'fw_rate_';
+
     public function isBlocked(string $ip, array $config): bool
     {
-        if (!($config['rate_limit']['enabled'] ?? true)) {
+        $this->prefix = $config['rate_limit']['key_prefix'] ?? 'fw_rate_';
+
+        if (! ($config['rate_limit']['enabled'] ?? true)) {
             return false;
         }
 
@@ -42,6 +46,6 @@ class RateLimitRule implements RuleInterface, ProvidesRetryAfter
 
     private function key(string $ip): string
     {
-        return 'fw_rate_' . $ip;
+        return $this->prefix.$ip;
     }
 }

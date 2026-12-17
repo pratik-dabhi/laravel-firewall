@@ -34,8 +34,32 @@ class IpRange
      */
     public static function matches(string $ip, array $entries): bool
     {
-        $valid = array_filter($entries, fn ($entry) => is_string($entry) && static::isValid($entry));
+        return static::firstMatch($ip, $entries) !== null;
+    }
 
-        return $valid !== [] && IpUtils::checkIp($ip, array_values($valid));
+    /**
+     * The first entry the IP equals or falls inside, or null. Malformed entries never match.
+     */
+    public static function firstMatch(string $ip, array $entries): ?string
+    {
+        foreach ($entries as $entry) {
+            if (is_string($entry) && static::isValid($entry) && IpUtils::checkIp($ip, $entry)) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Is this a publicly routable address (not private, reserved, loopback or link-local)?
+     */
+    public static function isPublic(string $ip): bool
+    {
+        return filter_var(
+            $ip,
+            FILTER_VALIDATE_IP,
+            FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+        ) !== false;
     }
 }
