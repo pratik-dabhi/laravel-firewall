@@ -56,8 +56,8 @@
   "require-dev": {
     "phpunit/phpunit": "^11.3",
     "orchestra/testbench": "^10.0 || ^11.0",
-    "laravel/pint": "^1.33",
-    "larastan/larastan": "^3.16"
+    "laravel/pint": "^1.13",
+    "larastan/larastan": "^3.0"
   },
 
   "suggest": {
