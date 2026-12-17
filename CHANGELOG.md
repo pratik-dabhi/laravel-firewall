@@ -2,7 +2,7 @@
 
 All notable changes to `laravel-firewall` will be documented in this file.
 
-## Unreleased (v3.1.0)
+## v3.1.0 - 2026-12-17
 
 No breaking changes. See UPGRADE.md.
 
