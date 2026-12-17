@@ -192,6 +192,10 @@ return [
     'dashboard' => [
         'enabled' => env('FIREWALL_DASHBOARD', true),
         'middleware' => ['web'],
+
+        // 'modern' is the redesigned dashboard (3.2). 'classic' is the original one,
+        // kept for the rest of 3.x and removed in 4.0.
+        'design' => env('FIREWALL_DASHBOARD_DESIGN', 'modern'),
     ],
 
     /*

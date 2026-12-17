@@ -51,7 +51,18 @@ The firewall acts on `$request->ip()`. Behind Cloudflare, nginx or a load balanc
 
 ## Dashboard
 
-The dashboard is at `/firewall`, with logs at `/firewall/logs`.
+The dashboard is at `/firewall`. It has four pages:
+
+| Page | URL | What it is for |
+|---|---|---|
+| Overview | `/firewall` | Blocks today and this week, a 24-hour chart, blocks by reason, recent blocks and setup checks |
+| Logs | `/firewall/logs` | Filter blocked requests, see the details of each one, and block or allow an address |
+| Rules | `/firewall/rules` | Add, edit, import, enable, disable and delete rules, one at a time or in bulk |
+| System | `/firewall/system` | The configuration the firewall runs with, and checks that tell you when something is set up wrongly |
+
+It has light and dark themes, works on phones, needs no JavaScript to use (JavaScript only adds the drawers, bulk selection and shortcuts), loads nothing from other websites and works under a strict Content Security Policy. Press `?` on any page for the keyboard shortcuts.
+
+The original dashboard is still available until 4.0 with `FIREWALL_DASHBOARD_DESIGN=classic`.
 
 In the `local` environment it is open. Everywhere else it returns `403` until you define the `viewFirewall` gate, for example in `AppServiceProvider::boot()`:
 
@@ -168,11 +179,15 @@ Event::listen(AttackDetected::class, function (AttackDetected $event) {
 });
 ```
 
-## Publishing views and migrations
+## Publishing views, translations, assets and migrations
 
 ```bash
 php artisan vendor:publish --tag="firewall-views"
+php artisan vendor:publish --tag="firewall-lang"
+php artisan vendor:publish --tag="firewall-assets"
 ```
+
+Published views are used by the `classic` design. For the default design, customise the text through `firewall-lang` and the look through the CSS custom properties in `firewall.css`. If your Content Security Policy needs a nonce, use `Dashboard::nonceUsing()` (see UPGRADE.md).
 
 ```bash
 php artisan vendor:publish --tag="firewall-migrations"

@@ -11,4 +11,8 @@ parameters:
         -
             message: '#Parameter \#1 \$view of function view expects view-string\|null, string given\.#'
             identifier: argument.type
-            path: src/Http/Controllers/DashboardController.php
+            paths:
+                - src/Http/Controllers/DashboardController.php
+                - src/Http/Controllers/StyleguideController.php
+                - src/Http/Controllers/RuleController.php
+                - src/Http/Controllers/SystemController.php

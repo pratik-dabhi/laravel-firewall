@@ -8,3 +8,4 @@ release-workflow.md
 .phpunit.cache/
 
 coverage.xml
+/storage/
