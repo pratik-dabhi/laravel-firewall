@@ -2,29 +2,27 @@
 
 namespace PratikDabhi\Firewall\Services\Rules;
 
-use PratikDabhi\Firewall\Models\FirewallRule;
-use PratikDabhi\Firewall\Support\IpRange;
+use PratikDabhi\Firewall\Support\RuleStore;
 
-class BlacklistRule implements RuleInterface
+class BlacklistRule implements ProvidesLogContext, RuleInterface
 {
+    protected ?int $matchedRuleId = null;
+
     public function isBlocked(string $ip, array $config): bool
     {
-        $blacklist = $config['blacklist'] ?? [];
+        $match = RuleStore::match($ip, $config['blacklist'] ?? [], 'blacklist');
+        $this->matchedRuleId = $match['rule_id'];
 
-        if (class_exists(FirewallRule::class)) {
-            try {
-                $dbBlacklist = FirewallRule::getActiveRules()->get('blacklist', collect())->pluck('ip_or_range')->toArray();
-                $blacklist = array_merge($blacklist, $dbBlacklist);
-            } catch (\Exception $e) {
-                // Ignore DB errors if migrations haven't run
-            }
-        }
-
-        return IpRange::matches($ip, $blacklist);
+        return $match['entry'] !== null;
     }
 
     public function reason(): string
     {
         return 'blacklist';
+    }
+
+    public function logContext(): array
+    {
+        return ['rule_id' => $this->matchedRuleId];
     }
 }

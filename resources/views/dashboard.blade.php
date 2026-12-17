@@ -180,7 +180,7 @@
                 </div>
             @endif
 
-            <form action="{{ route('firewall.rules.store') }}" method="POST" style="display: flex; gap: 10px; margin-bottom: 20px;">
+            <form action="{{ route('firewall.rules.store') }}" method="POST" style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
                 @csrf
                 <select name="rule_type" required style="padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;">
                     <option value="blacklist">Blacklist IP</option>
@@ -189,8 +189,25 @@
                 </select>
                 <input type="text" name="ip_or_range" placeholder="IP or CIDR (e.g. 192.168.1.1)" required style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;">
                 <input type="text" name="description" placeholder="Description (Optional)" style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;">
+                <input type="datetime-local" name="expires_at" title="Expires (optional)" style="padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;">
                 <button type="submit" style="background: var(--text); color: white; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer;">Add Rule</button>
             </form>
+
+            <details style="margin-bottom: 20px;">
+                <summary style="cursor: pointer; color: var(--muted);">Bulk import</summary>
+                <form action="{{ route('firewall.rules.import') }}" method="POST" style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
+                    @csrf
+                    <textarea name="entries" rows="5" required placeholder="One per line: 203.0.113.7 or 203.0.113.0/24,cidr,Description (max 500 lines)" style="flex: 1; min-width: 280px; padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;"></textarea>
+                    <div>
+                        <select name="rule_type" required style="padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb;">
+                            <option value="blacklist">Blacklist IP</option>
+                            <option value="whitelist">Whitelist IP</option>
+                            <option value="cidr">Block CIDR</option>
+                        </select>
+                        <button type="submit" style="background: var(--text); color: white; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer;">Import</button>
+                    </div>
+                </form>
+            </details>
 
             <table style="width: 100%; text-align: left; border-collapse: collapse;">
                 <thead>
@@ -198,17 +215,30 @@
                         <th style="padding: 10px;">Type</th>
                         <th style="padding: 10px;">IP / Range</th>
                         <th style="padding: 10px;">Description</th>
+                        <th style="padding: 10px;">Status</th>
+                        <th style="padding: 10px;">Expires</th>
+                        <th style="padding: 10px;">Hits</th>
                         <th style="padding: 10px; text-align: right;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($rules ?? [] as $rule)
-                        <tr style="border-bottom: 1px solid #f9fafb;">
+                        @php($expired = $rule->isExpired())
+                        <tr style="border-bottom: 1px solid #f9fafb; {{ (!$rule->is_active || $expired) ? 'opacity: .55;' : '' }}">
                             <td style="padding: 10px;"><span style="background: #f1f5f9; padding: 4px 8px; border-radius: 4px; font-size: 12px;">{{ strtoupper($rule->rule_type) }}</span></td>
                             <td style="padding: 10px; font-family: monospace;">{{ $rule->ip_or_range }}</td>
                             <td style="padding: 10px; color: var(--muted);">{{ $rule->description ?? '-' }}</td>
-                            <td style="padding: 10px; text-align: right;">
-                                <form action="{{ route('firewall.rules.destroy', $rule->id) }}" method="POST" onsubmit="return confirm('Are you sure?');">
+                            <td style="padding: 10px;">{{ $expired ? 'Expired' : ($rule->is_active ? 'Active' : 'Disabled') }}</td>
+                            <td style="padding: 10px; color: var(--muted);">{{ $rule->expires_at?->format('M d, Y H:i') ?? 'Never' }}</td>
+                            <td style="padding: 10px;">{{ number_format($hits[$rule->id] ?? 0) }}</td>
+                            <td style="padding: 10px; text-align: right; white-space: nowrap;">
+                                <form action="{{ route('firewall.rules.toggle', $rule->id) }}" method="POST" style="display: inline;">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" style="background: #f1f5f9; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;">{{ $rule->is_active ? 'Disable' : 'Enable' }}</button>
+                                </form>
+                                <a href="{{ route('firewall.rules.edit', $rule->id) }}" style="background: #f1f5f9; color: inherit; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 12px;">Edit</a>
+                                <form action="{{ route('firewall.rules.destroy', $rule->id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Are you sure?');">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" style="background: var(--danger); color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;">Delete</button>
@@ -217,13 +247,17 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" style="padding: 20px; text-align: center; color: var(--muted);">No rules configured yet.</td>
+                            <td colspan="7" style="padding: 20px; text-align: center; color: var(--muted);">No rules configured yet.</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
-        </div>
-    </div>
-</div>
-</body>
-</html>
+
+            @if($rules instanceof \Illuminate\Contracts\Pagination\Paginator && $rules->hasPages())
+                <div style="margin-top: 15px; display: flex; gap: 10px; align-items: center;">
+                    @if($rules->onFirstPage()) <span style="color: var(--muted);">&larr; Newer</span> @else <a href="{{ $rules->previousPageUrl() }}">&larr; Newer</a> @endif
+                    <span style="color: var(--muted);">Page {{ $rules->currentPage() }}</span>
+                    @if($rules->hasMorePages()) <a href="{{ $rules->nextPageUrl() }}">Older &rarr;</a> @else <span style="color: var(--muted);">Older &rarr;</span> @endif
+                </div>
+            @endif
+

@@ -9,7 +9,7 @@ class BlacklistRuleTest extends TestCase
 {
     public function test_blacklist_blocks_listed_ip()
     {
-        $rule = new BlacklistRule();
+        $rule = new BlacklistRule;
 
         $config = ['blacklist' => ['1.2.3.4']];
 

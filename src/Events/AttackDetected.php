@@ -10,9 +10,13 @@ class AttackDetected
     use Dispatchable, SerializesModels;
 
     public $ip;
+
     public $action;
+
     public $reason;
+
     public $rule;
+
     public $path;
 
     public function __construct(string $ip, string $action, ?string $reason, ?string $rule, string $path)

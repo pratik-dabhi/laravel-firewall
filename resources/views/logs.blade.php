@@ -342,6 +342,9 @@
                 <div class="card-title">Recent Security Events</div>
 
                 <form method="GET">
+                    @if(($hasDetails ?? false) && request('reason'))
+                        <input type="hidden" name="reason" value="{{ request('reason') }}">
+                    @endif
                     <input
                         type="text"
                         class="search"
@@ -360,6 +363,11 @@
                 <tr>
                     <th>IP Address</th>
                     <th>Threat Type</th>
+                    @if($hasDetails ?? false)
+                        <th>Reason</th>
+                        <th>Rule</th>
+                        <th>Country</th>
+                    @endif
                     <th>Timestamp</th>
                     <th style="text-align: right;">Action</th>
                 </tr>
@@ -388,6 +396,12 @@
                             <span class="tag {{ $type[0] }}">{{ $type[1] }}</span>
                         </td>
 
+                        @if($hasDetails ?? false)
+                            <td>{{ $log->reason ?? '—' }}</td>
+                            <td>{{ $log->rule ?? '—' }}</td>
+                            <td>{{ $log->country_code ?? '—' }}</td>
+                        @endif
+
                         <td>
                             <div class="timestamp-main">{{ \Carbon\Carbon::parse($log->created_at)->format('M d, Y') }}</div>
                             <div class="time-sm">{{ \Carbon\Carbon::parse($log->created_at)->format('g:i A') }} · {{ \Carbon\Carbon::parse($log->created_at)->diffForHumans() }}</div>
@@ -405,7 +419,7 @@
 
                 @empty
                     <tr>
-                        <td colspan="4">
+                        <td colspan="{{ ($hasDetails ?? false) ? 7 : 4 }}">
                             <div class="empty-state">No logs found</div>
                         </td>
                     </tr>

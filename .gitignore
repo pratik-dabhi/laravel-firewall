@@ -6,3 +6,5 @@
 .DS_Store
 release-workflow.md
 .phpunit.cache/
+
+coverage.xml

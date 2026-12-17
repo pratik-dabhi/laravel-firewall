@@ -9,7 +9,7 @@ class CidrRuleTest extends TestCase
 {
     public function test_cidr_rule_blocks_ip_in_range()
     {
-        $rule = new CidrRule();
+        $rule = new CidrRule;
 
         $config = ['cidr' => ['192.168.0.0/24']];
 

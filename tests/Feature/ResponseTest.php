@@ -62,7 +62,8 @@ class ResponseTest extends TestCase
     {
         config(['firewall.block_countries' => ['xx']]);
 
-        $this->app->bind(GeoIPServiceInterface::class, fn () => new class implements GeoIPServiceInterface {
+        $this->app->bind(GeoIPServiceInterface::class, fn () => new class implements GeoIPServiceInterface
+        {
             public function getCountryCode(string $ip): ?string
             {
                 return $ip === '203.0.113.1' ? 'XX' : 'YY';

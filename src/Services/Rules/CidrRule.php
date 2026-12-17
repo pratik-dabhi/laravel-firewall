@@ -2,29 +2,27 @@
 
 namespace PratikDabhi\Firewall\Services\Rules;
 
-use PratikDabhi\Firewall\Models\FirewallRule;
-use PratikDabhi\Firewall\Support\IpRange;
+use PratikDabhi\Firewall\Support\RuleStore;
 
-class CidrRule implements RuleInterface
+class CidrRule implements ProvidesLogContext, RuleInterface
 {
+    protected ?int $matchedRuleId = null;
+
     public function isBlocked(string $ip, array $config): bool
     {
-        $cidrList = $config['cidr'] ?? [];
+        $match = RuleStore::match($ip, $config['cidr'] ?? [], 'cidr');
+        $this->matchedRuleId = $match['rule_id'];
 
-        if (class_exists(FirewallRule::class)) {
-            try {
-                $dbCidr = FirewallRule::getActiveRules()->get('cidr', collect())->pluck('ip_or_range')->toArray();
-                $cidrList = array_merge($cidrList, $dbCidr);
-            } catch (\Exception $e) {
-                // Ignore DB errors if migrations haven't run
-            }
-        }
-
-        return IpRange::matches($ip, $cidrList);
+        return $match['entry'] !== null;
     }
 
     public function reason(): string
     {
         return 'cidr_block';
+    }
+
+    public function logContext(): array
+    {
+        return ['rule_id' => $this->matchedRuleId];
     }
 }
