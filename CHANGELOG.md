@@ -2,7 +2,7 @@
 
 All notable changes to `laravel-firewall` will be documented in this file.
 
-## v3.2.0 - unreleased
+## v3.2.0 - 2026-12-17
 
 No breaking changes to routes, the gate or the middleware. **The dashboard looks different by default.** Set `FIREWALL_DASHBOARD_DESIGN=classic` to keep the old one. See UPGRADE.md.
 
